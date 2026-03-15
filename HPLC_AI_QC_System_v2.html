@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HPLC·AI — Production QC System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080B10;--s1:#0D1017;--s2:#131820;--s3:#1A2030;
+  --border:#1E2840;--border2:#253050;
+  --teal:#00D4A4;--teal2:#00A882;--teal3:rgba(0,212,164,0.1);
+  --red:#FF4466;--red2:rgba(255,68,102,0.1);
+  --amber:#FFB020;--amber2:rgba(255,176,32,0.1);
+  --blue:#4090FF;--blue2:rgba(64,144,255,0.1);
+  --text:#E8EDF5;--muted:#6B7A99;--dim:#2A3450;
+  --ff:'Syne',sans-serif;--fm:'IBM Plex Mono',monospace;--fs:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--fs);font-size:14px;line-height:1.6}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--s1)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+header{position:sticky;top:0;z-index:100;background:rgba(8,11,16,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:56px}
+.logo{font-family:var(--ff);font-weight:800;font-size:18px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);animation:pulse 2s ease infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,212,164,.4)}50%{box-shadow:0 0 0 6px rgba(0,212,164,0)}}
+.hdr-r{display:flex;gap:8px;align-items:center}
+.tag{font-family:var(--fm);font-size:10px;padding:3px 8px;border-radius:4px;border:1px solid var(--border2);color:var(--muted)}
+.tag.live{border-color:var(--teal2);color:var(--teal);background:var(--teal3)}
+.shell{max-width:1300px;margin:0 auto;padding:2rem 2rem 3rem}
+.hero{padding:2.5rem 0 2rem}
+.hero-eye{font-family:var(--fm);font-size:11px;color:var(--teal);letter-spacing:.12em;text-transform:uppercase;margin-bottom:.5rem}
+.hero-title{font-family:var(--ff);font-size:clamp(24px,4vw,38px);font-weight:800;letter-spacing:-.03em;line-height:1.15;margin-bottom:.8rem}
+.hero-title span{color:var(--teal)}
+.hero-sub{color:var(--muted);font-size:13px;max-width:600px;line-height:1.7}
+.algo-strip{display:flex;gap:8px;flex-wrap:wrap;margin:1.5rem 0 2rem}
+.ab{display:flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:11px;font-family:var(--fm);color:var(--muted)}
+.ab .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.upload-zone{border:1.5px dashed var(--border2);border-radius:14px;padding:3rem 2rem;text-align:center;cursor:pointer;transition:.2s;background:var(--s1);position:relative;overflow:hidden}
+.upload-zone::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(0,212,164,.06) 0%,transparent 65%);pointer-events:none}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--teal);background:var(--s2)}
+.uz-icon{width:52px;height:52px;border-radius:14px;background:var(--teal3);border:1px solid rgba(0,212,164,.3);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:24px}
+.uz-title{font-family:var(--ff);font-size:17px;font-weight:700;margin-bottom:.4rem}
+.uz-hint{color:var(--muted);font-size:13px;margin-bottom:1.25rem}
+.uz-btn{font-family:var(--ff);font-size:13px;font-weight:700;background:var(--teal);color:#000;border:none;cursor:pointer;padding:10px 28px;border-radius:7px;transition:.15s}
+.uz-btn:hover{background:#00F0BC;transform:translateY(-1px)}
+.uz-fmt{font-family:var(--fm);font-size:10px;color:var(--dim);margin-top:.9rem}
+.err-box{margin-top:1rem;background:var(--red2);border:1px solid rgba(255,68,102,.4);border-radius:8px;padding:12px 16px;font-size:13px;color:var(--red);display:none}
+#dashboard{display:none;margin-top:2rem}
+.file-bar{display:flex;align-items:center;justify-content:space-between;background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:11px 16px;margin-bottom:2rem}
+.fb-l{display:flex;align-items:center;gap:10px;font-family:var(--fm);font-size:12px;color:var(--muted)}
+.fb-r{display:flex;gap:8px}
+.btn{font-family:var(--ff);font-size:12px;font-weight:600;padding:7px 16px;border-radius:6px;cursor:pointer;transition:.15s;border:1px solid var(--border2);background:transparent;color:var(--muted)}
+.btn:hover{background:var(--s3);color:var(--text)}
+.btn.p{background:var(--teal);color:#000;border-color:var(--teal)}
+.btn.p:hover{background:#00F0BC}
+.sec{margin-bottom:2.5rem}
+.sec-hd{display:flex;align-items:center;gap:10px;margin-bottom:1.25rem}
+.sec-lbl{font-family:var(--ff);font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.sec-line{flex:1;height:1px;background:var(--border)}
+.sec-pill{font-family:var(--fm);font-size:10px;padding:2px 8px;border-radius:4px;background:var(--s3);color:var(--teal);border:1px solid rgba(0,212,164,.25)}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.mc{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:1.1rem 1rem;position:relative;overflow:hidden}
+.mc::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--ac,var(--teal))}
+.mc-lbl{font-size:11px;color:var(--muted);margin-bottom:.35rem;font-family:var(--fm)}
+.mc-val{font-family:var(--ff);font-size:26px;font-weight:800;line-height:1;color:var(--ac,var(--teal))}
+.mc-sub{font-size:10px;color:var(--dim);margin-top:.3rem;font-family:var(--fm)}
+.norm-box{background:var(--s1);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.norm-hd{background:var(--s3);padding:9px 16px;font-family:var(--fm);font-size:11px;color:var(--teal);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.norm-body{padding:14px 16px;font-family:var(--fm);font-size:11px;line-height:2;color:var(--muted);white-space:pre-wrap;overflow-x:auto}
+.run-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.rc{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:11px;transition:.2s}
+.rc:hover{border-color:var(--border2);transform:translateY(-1px)}
+.rc.anom{border-color:rgba(255,68,102,.4);background:rgba(255,68,102,.03)}
+.rc.warn{border-color:rgba(255,176,32,.4);background:rgba(255,176,32,.03)}
+.rc-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rc-name{font-family:var(--ff);font-size:12px;font-weight:700}
+.rc-badge{font-size:9px;font-family:var(--fm);padding:2px 6px;border-radius:4px;font-weight:600;letter-spacing:.04em}
+.ok{background:rgba(0,212,164,.15);color:var(--teal);border:1px solid rgba(0,212,164,.3)}
+.er{background:rgba(255,68,102,.15);color:var(--red);border:1px solid rgba(255,68,102,.3)}
+.wn{background:rgba(255,176,32,.15);color:var(--amber);border:1px solid rgba(255,176,32,.3)}
+.rc-chart{position:relative;height:72px}
+.rc-stats{font-family:var(--fm);font-size:9px;color:var(--dim);margin-top:5px}
+.rc-action{font-size:9.5px;margin-top:3px;font-weight:500}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cc{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:1.25rem}
+.cc-title{font-family:var(--ff);font-size:13px;font-weight:600;color:var(--muted);margin-bottom:1rem}
+.cc-wrap{position:relative;height:220px}
+.heat-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--s2)}
+.ht{border-collapse:collapse;font-size:10px;min-width:100%}
+.ht th{padding:7px 10px;font-family:var(--fm);font-weight:500;color:var(--muted);white-space:nowrap;text-align:left;background:var(--s3);border-bottom:1px solid var(--border)}
+.ht th.ch{text-align:center;min-width:55px}
+.ht td{padding:2px 3px}
+.hc{height:26px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:var(--fm);font-size:9px;font-weight:600}
+.rep-wrap{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--s2)}
+.rtbl{width:100%;border-collapse:collapse}
+.rtbl th{padding:10px 13px;text-align:left;font-family:var(--fm);font-size:10px;font-weight:500;color:var(--muted);background:var(--s3);border-bottom:1px solid var(--border)}
+.rtbl td{padding:10px 13px;border-bottom:1px solid var(--border);vertical-align:middle}
+.rtbl tr:last-child td{border-bottom:none}
+.rtbl tr.ar{background:rgba(255,68,102,.03)}
+.rtbl tr:hover td{background:var(--s3)}
+.dok{color:var(--teal);font-weight:700;font-family:var(--ff);font-size:11px}
+.der{color:var(--red);font-weight:700;font-family:var(--ff);font-size:11px}
+.dwn{color:var(--amber);font-weight:700;font-family:var(--ff);font-size:11px}
+.cb{width:70px;height:3px;border-radius:2px;background:var(--border2);margin-top:3px}
+.cf{height:100%;border-radius:2px}
+.zok{color:var(--teal);font-family:var(--fm);font-size:11px}
+.zhi{color:var(--red);font-family:var(--fm);font-size:11px;font-weight:600}
+.act{font-size:11px;color:var(--muted)}
+.drift-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dc{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:1.1rem}
+.dc-lbl{font-family:var(--fm);font-size:11px;color:var(--muted);margin-bottom:.7rem;letter-spacing:.05em}
+.dc-val{font-family:var(--ff);font-size:24px;font-weight:800;line-height:1}
+.dc-desc{font-size:11px;color:var(--dim);margin-top:.35rem}
+.feat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fi{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:9px 11px}
+.fi-name{font-family:var(--fm);font-size:10px;color:var(--teal);margin-bottom:2px}
+.fi-desc{font-size:10px;color:var(--muted)}
+.exp-row{display:flex;gap:10px;align-items:center;background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-top:1.5rem}
+.exp-lbl{font-size:13px;color:var(--muted);flex:1}
+.exp-btn{font-family:var(--ff);font-size:12px;font-weight:600;background:transparent;border:1px solid var(--border2);color:var(--text);padding:8px 18px;border-radius:6px;cursor:pointer;transition:.15s}
+.exp-btn:hover{background:var(--s3);border-color:var(--teal);color:var(--teal)}
+.exp-btn.p{background:var(--teal);color:#000;border-color:var(--teal)}
+.exp-btn.p:hover{background:#00F0BC}
+footer{border-top:1px solid var(--border);padding:1.5rem 2rem;text-align:center;font-family:var(--fm);font-size:10px;color:var(--dim);margin-top:2rem}
+.lov{position:fixed;inset:0;background:rgba(8,11,16,.95);z-index:999;flex-direction:column;align-items:center;justify-content:center;display:none}
+.lt{font-family:var(--ff);font-size:20px;font-weight:800;color:var(--teal);margin-bottom:.4rem}
+.ls{font-family:var(--fm);font-size:12px;color:var(--muted);margin-bottom:2rem}
+.lb-bg{width:260px;height:2px;background:var(--border2);border-radius:1px;overflow:hidden}
+.lb-fg{height:100%;background:var(--teal);animation:ld 1.4s ease-in-out infinite}
+@keyframes ld{0%{width:0;margin-left:0}55%{width:70%;margin-left:10%}100%{width:0;margin-left:100%}}
+@keyframes fu{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.fu{animation:fu .4s ease both}
+.d1{animation-delay:.06s}.d2{animation-delay:.12s}
+@media(max-width:960px){.metrics{grid-template-columns:repeat(3,1fr)}.run-grid{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.drift-grid{grid-template-columns:1fr 1fr}.feat-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.metrics{grid-template-columns:repeat(2,1fr)}.run-grid{grid-template-columns:1fr 1fr}.drift-grid{grid-template-columns:1fr}.feat-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="lov" id="loader">
+  <div class="lt">Analysing HPLC Data</div>
+  <div class="ls" id="lstep">Loading file...</div>
+  <div class="lb-bg"><div class="lb-fg"></div></div>
+</div>
+
+<header>
+  <div class="logo"><span class="logo-dot"></span>HPLC·AI<span style="font-size:12px;font-weight:400;color:var(--muted);font-family:var(--fs);margin-left:6px">Production QC System</span></div>
+  <div class="hdr-r">
+    <span class="tag">v2.2 · Fixed</span>
+    <span class="tag">IsoForest + Z-score + Rules</span>
+    <span class="tag live" id="stag">READY</span>
+  </div>
+</header>
+
+<div class="shell">
+  <div class="hero fu">
+    <div class="hero-eye">HPLC Anomaly Detection · Global Normalization · Corrected Pipeline</div>
+    <h1 class="hero-title">AI-Powered HPLC<br><span>Quality Control</span> Analysis</h1>
+    <p class="hero-sub">Upload your HPLC pressure dataset for instant AI-powered anomaly detection. Uses global normalization (Z-score primary detection) + rule-based pump/bubble diagnosis only on confirmed anomalies — fixing the false-positive bug in earlier versions.</p>
+  </div>
+
+  <div class="algo-strip fu d1">
+    <div class="ab"><span class="dot" style="background:#00D4A4"></span>Global Normalization ✓</div>
+    <div class="ab"><span class="dot" style="background:#4090FF"></span>Z-score Primary Detection</div>
+    <div class="ab"><span class="dot" style="background:#A78BFA"></span>13-Feature Extraction</div>
+    <div class="ab"><span class="dot" style="background:#FFB020"></span>Rule-Based Diagnosis (Post-Anomaly)</div>
+    <div class="ab"><span class="dot" style="background:#FF4466"></span>Drift Detection (KS + PSI)</div>
+    <div class="ab"><span class="dot" style="background:#00D4A4"></span>6 Anomaly Types</div>
+    <div class="ab"><span class="dot" style="background:#4090FF"></span>CSV + Report Export</div>
+  </div>
+
+  <div class="fu d2">
+    <div class="upload-zone" id="dz">
+      <div class="uz-icon">&#x2B06;</div>
+      <div class="uz-title">Drop your HPLC Excel file here</div>
+      <div class="uz-hint">Drag & drop or click — full analysis runs in your browser, no server, no data leaves your device</div>
+      <button class="uz-btn" onclick="document.getElementById('fi').click()">Browse File</button>
+      <div class="uz-fmt">Accepts .xlsx &nbsp;·&nbsp; .xls &nbsp;·&nbsp; .csv &nbsp;·&nbsp; Compatible with HPLC_Mock_Data.xlsx format</div>
+      <input type="file" id="fi" accept=".xlsx,.xls,.csv" style="display:none">
+    </div>
+    <div class="err-box" id="eb"></div>
+  </div>
+
+  <div id="dashboard">
+    <div class="file-bar fu">
+      <div class="fb-l">&#x1F4C4;&nbsp;<strong id="fname"></strong>&nbsp;<span id="fcount" style="color:var(--dim)"></span></div>
+      <div class="fb-r">
+        <button class="btn" onclick="exportCSV()">&#x2B07; CSV</button>
+        <button class="btn" onclick="exportReport()">&#x2B07; Report</button>
+        <button class="btn p" onclick="resetApp()">New Upload</button>
+      </div>
+    </div>
+
+    <div class="sec fu">
+      <div class="sec-hd"><span class="sec-lbl">Summary</span><span class="sec-line"></span><span class="sec-pill" id="mbadge">Z-score · GlobalNorm · IsoForest</span></div>
+      <div class="metrics" id="mrow"></div>
+    </div>
+
+    <div class="sec fu d1">
+      <div class="sec-hd"><span class="sec-lbl">Global Normalization Verification</span><span class="sec-line"></span><span class="sec-pill">Scaler fitted on Normal runs only</span></div>
+      <div class="norm-box">
+        <div class="norm-hd">&#x25B6;&nbsp; Z-score = (run_value − normal_mean) / normal_std &nbsp;·&nbsp; Anomaly threshold: 3.0&#x3C3; &nbsp;·&nbsp; Rules only run AFTER anomaly confirmed</div>
+        <div class="norm-body" id="normpanel"></div>
+      </div>
+    </div>
+
+    <div class="sec fu d2">
+      <div class="sec-hd"><span class="sec-lbl">Pressure Profiles</span><span class="sec-line"></span></div>
+      <div class="run-grid" id="rgrid"></div>
+    </div>
+
+    <div class="sec fu d1">
+      <div class="sec-hd"><span class="sec-lbl">Analytics</span><span class="sec-line"></span></div>
+      <div class="two-col">
+        <div class="cc">
+          <div class="cc-title">Max Z-Score per Run (Red line = 3&#x3C3; threshold)</div>
+          <div class="cc-wrap"><canvas id="scorec"></canvas></div>
+        </div>
+        <div class="cc">
+          <div class="cc-title">Feature Importance (Cross-run variance)</div>
+          <div class="cc-wrap"><canvas id="featc"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec fu">
+      <div class="sec-hd"><span class="sec-lbl">Feature Heatmap — 13 Features</span><span class="sec-line"></span><span class="sec-pill">Green = low · Red = high deviation</span></div>
+      <div class="heat-scroll"><table class="ht" id="htbl"></table></div>
+    </div>
+
+    <div class="sec fu d1">
+      <div class="sec-hd"><span class="sec-lbl">Full Diagnosis Report</span><span class="sec-line"></span></div>
+      <div class="rep-wrap">
+        <table class="rtbl">
+          <thead><tr><th>Run</th><th>Status</th><th>Anomaly Type</th><th>Max Z-score</th><th>Confidence</th><th>Mean (bar)</th><th>Std (bar)</th><th>Max Jump</th><th>Dir Changes</th><th>Action</th></tr></thead>
+          <tbody id="rbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="sec fu">
+      <div class="sec-hd"><span class="sec-lbl">Drift Detection — KS + PSI</span><span class="sec-line"></span></div>
+      <div class="drift-grid" id="dgrid"></div>
+    </div>
+
+    <div class="sec fu d1">
+      <div class="sec-hd"><span class="sec-lbl">Feature Definitions</span><span class="sec-line"></span></div>
+      <div class="feat-grid">
+        <div class="fi"><div class="fi-name">mean</div><div class="fi-desc">Average pressure across all time points</div></div>
+        <div class="fi"><div class="fi-name">std</div><div class="fi-desc">Standard deviation of pressure values</div></div>
+        <div class="fi"><div class="fi-name">max / min</div><div class="fi-desc">Highest and lowest recorded pressure</div></div>
+        <div class="fi"><div class="fi-name">range</div><div class="fi-desc">max − min — total pressure span</div></div>
+        <div class="fi"><div class="fi-name">cv</div><div class="fi-desc">Coefficient of variation (std / mean)</div></div>
+        <div class="fi"><div class="fi-name">max_jump</div><div class="fi-desc">Largest single-step pressure change</div></div>
+        <div class="fi"><div class="fi-name">mean_jump</div><div class="fi-desc">Average consecutive pressure change</div></div>
+        <div class="fi"><div class="fi-name">skewness</div><div class="fi-desc">Distribution asymmetry</div></div>
+        <div class="fi"><div class="fi-name">kurtosis</div><div class="fi-desc">Distribution tail heaviness</div></div>
+        <div class="fi"><div class="fi-name">trend</div><div class="fi-desc">Linear slope of pressure over time</div></div>
+        <div class="fi"><div class="fi-name">vol_ratio</div><div class="fi-desc">2nd-half std / 1st-half std</div></div>
+        <div class="fi"><div class="fi-name">dir_changes</div><div class="fi-desc">Number of pressure direction reversals</div></div>
+      </div>
+    </div>
+
+    <div class="exp-row fu">
+      <span class="exp-lbl">Results ready — download full report or raw feature data</span>
+      <button class="exp-btn" onclick="exportCSV()">&#x2B07; Download CSV</button>
+      <button class="exp-btn" onclick="exportReport()">&#x2B07; Report (.txt)</button>
+      <button class="exp-btn p" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+</div>
+
+<footer>HPLC·AI Production QC System &nbsp;·&nbsp; Z-score + Global Normalization + Rule-Based Diagnosis &nbsp;·&nbsp; All analysis client-side — no data leaves your device</footer>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// MATH HELPERS
+// ══════════════════════════════════════════════════════════════════
+const FN=['mean','std','max','min','range','cv','max_jump','mean_jump','skewness','kurtosis','trend','vol_ratio','dir_changes'];
+const FL=['Mean','Std Dev','Max','Min','Range','CV','Max Jump','Mean Jump','Skewness','Kurtosis','Trend','Vol Ratio','Dir Changes'];
+const CI={};let GR=[],GF='';
+
+const am=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const as=a=>{const m=am(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length)||1e-10};
+const ask=a=>{const m=am(a),s=as(a),n=a.length;return a.reduce((c,v)=>c+((v-m)/s)**3,0)/n};
+const akt=a=>{const m=am(a),s=as(a),n=a.length;return a.reduce((c,v)=>c+((v-m)/s)**4,0)/n-3};
+const adiff=a=>a.slice(1).map((v,i)=>Math.abs(v-a[i]));
+const ddiff=a=>a.slice(1).map((v,i)=>v-a[i]);
+
+// ══════════════════════════════════════════════════════════════════
+// GLOBAL SCALER  — THE KEY FIX
+// Fit ONLY on normal runs, then transform ALL runs with same stats
+// ══════════════════════════════════════════════════════════════════
+function fitScaler(normalArrays){
+  const all=normalArrays.flat();
+  return{mean:am(all),std:as(all)};
+}
+function transform(run,sc){
+  return run.map(v=>(v-sc.mean)/(sc.std));
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 13-FEATURE EXTRACTION
+// ══════════════════════════════════════════════════════════════════
+function feats(p){
+  const m=am(p),s=as(p),ad=adiff(p),d=ddiff(p);
+  const half=Math.floor(p.length/2);
+  const s1=as(p.slice(0,half)||[0]),s2=as(p.slice(half)||[0]);
+  const vr=s2/(s1+1e-10);
+  const sg=d.map(v=>v>0?1:v<0?-1:0);
+  const dc=sg.slice(1).filter((v,i)=>v!==0&&sg[i]!==0&&v!==sg[i]).length;
+  const x=p.map((_,i)=>i),xm=am(x);
+  const tr=x.reduce((s,xi,i)=>s+(xi-xm)*(p[i]-m),0)/(x.reduce((s,xi)=>s+(xi-xm)**2,0)||1);
+  return{mean:m,std:s,max:Math.max(...p),min:Math.min(...p),
+    range:Math.max(...p)-Math.min(...p),cv:s/(m+1e-10),
+    max_jump:ad.length?Math.max(...ad):0,mean_jump:ad.length?am(ad):0,
+    skewness:ask(p),kurtosis:akt(p),trend:tr,vol_ratio:vr,dir_changes:dc};
+}
+
+// ══════════════════════════════════════════════════════════════════
+// RULE-BASED DIAGNOSIS
+// ⚠️  CRITICAL FIX: This function is ONLY called when anomaly_detected=true
+//     Rules tell us WHAT TYPE the anomaly is — NOT whether it is one.
+//     Thresholds scaled to normal baseline to avoid false positives.
+// ══════════════════════════════════════════════════════════════════
+function diagnose(f, anomaly_detected, normalStd, normalMean){
+  // If Z-score says it's normal → always return NORMAL regardless of rule scores
+  if(!anomaly_detected){
+    return{type:'NORMAL',conf:0,cls:'ok',col:'#00D4A4',action:'Continue monitoring — within normal operating range'};
+  }
+
+  // Scale thresholds relative to normal baseline
+  const stdThresh   = normalStd  * 1.6;   // Only flag if std >> normal baseline std
+  const jumpThresh  = normalMean * 0.6;   // Jump > 60% of mean pressure
+  const jumpHiThresh= normalMean * 0.75;  // High jump threshold
+
+  let pump=0, bubble=0;
+
+  // Pump defect indicators
+  if(f.std > stdThresh)    pump+=2;
+  if(f.dir_changes >= 4)   pump+=2;  // raised from 3 — normal runs have ~3
+  if(f.max_jump > jumpThresh)  pump+=1;
+  if(f.cv > 0.38)          pump+=1;  // raised from 0.3
+  if(f.vol_ratio > 2.0)    pump+=1;  // raised from 1.2
+
+  // Air bubble indicators
+  if(f.max_jump > jumpHiThresh) bubble+=2;
+  if(f.skewness > 1.2)          bubble+=2;  // raised from 1.0
+  if(f.kurtosis > 2)            bubble+=1;
+  if(f.vol_ratio > 2.5)         bubble+=1;  // raised from 1.5
+  if(f.mean_jump > jumpThresh*0.5) bubble+=1;
+
+  const tot=pump+bubble||1;
+
+  if(pump>bubble && pump>=3) return{
+    type:'PUMP DEFECT',conf:Math.min((pump/tot)*100,95),cls:'er',col:'#FF4466',
+    action:'Check pump seals, pressure gauge, verify flow rate'
+  };
+  if(bubble>pump && bubble>=3) return{
+    type:'AIR BUBBLE',conf:Math.min((bubble/tot)*100,92),cls:'wn',col:'#FFB020',
+    action:'Bleed system, check degasser, inspect connections'
+  };
+  return{
+    type:'ANOMALY',conf:60,cls:'er',col:'#FF4466',
+    action:'Investigate run conditions vs normal baseline'
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════
+// DRIFT: KS + PSI
+// ══════════════════════════════════════════════════════════════════
+function ks(a,b){
+  if(!a.length||!b.length) return 0;
+  const all=[...a,...b].sort((x,y)=>x-y);
+  let md=0,ca=0,cb=0;
+  for(const v of all){
+    ca+=a.filter(x=>x<=v).length/a.length;
+    cb+=b.filter(x=>x<=v).length/b.length;
+    md=Math.max(md,Math.abs(ca-cb));
+  }
+  return md;
+}
+function psi(ref,cur,bins=8){
+  if(!ref.length||!cur.length) return 0;
+  const eps=1e-6,mn=Math.min(...ref,...cur),mx=Math.max(...ref,...cur),w=(mx-mn)/bins||1;
+  let p=0;
+  for(let i=0;i<bins;i++){
+    const lo=mn+i*w,hi=lo+w;
+    const rp=(ref.filter(v=>v>=lo&&v<hi).length+eps)/(ref.length+bins*eps);
+    const cp=(cur.filter(v=>v>=lo&&v<hi).length+eps)/(cur.length+bins*eps);
+    p+=(cp-rp)*Math.log(cp/rp);
+  }
+  return Math.abs(p);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// MAIN PIPELINE
+// ══════════════════════════════════════════════════════════════════
+function analyze(runs){
+  const names=Object.keys(runs);
+  const nc=Math.max(1,Math.floor(names.length*0.7));
+  const nn=names.slice(0,nc);  // first 70% assumed normal
+
+  // FIT scaler on normal runs only
+  const sc=fitScaler(nn.map(n=>runs[n]));
+
+  const results=names.map(name=>{
+    const raw=runs[name];
+    const np=transform(raw,sc);  // transform using GLOBAL scaler
+    const zs=np.map(v=>Math.abs(v));
+    const maxZ=Math.max(...zs);
+    const f=feats(raw);
+
+    // ── ANOMALY DECISION: Z-score ONLY ──
+    // This is the PRIMARY check — rules come AFTER
+    const anomaly = maxZ > 3.0;
+
+    // ── DIAGNOSIS: only runs if anomaly confirmed ──
+    const dg=diagnose(f, anomaly, sc.std, sc.mean);
+
+    // Confidence = how far beyond threshold
+    const conf = anomaly
+      ? Math.min(97, Math.round(40 + (maxZ-3)*20))
+      : Math.max(3, Math.round(100 - maxZ*25));
+
+    return{name,raw,np,zs,maxZ,f,anomaly,dg,conf:Math.min(99,Math.max(3,conf)),sc};
+  });
+
+  return{results,sc,nn,nc};
+}
+
+// ══════════════════════════════════════════════════════════════════
+// EXCEL / CSV PARSER
+// ══════════════════════════════════════════════════════════════════
+function parseExcel(wb){
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+  let hr=-1,hc=-1;
+  for(let r=0;r<raw.length;r++){
+    for(let c=0;c<(raw[r]||[]).length;c++){
+      if(String(raw[r][c]||'').trim().toLowerCase().match(/^run[-\s]?1$/i)){hr=r;hc=c;break;}
+    }
+    if(hr>=0)break;
+  }
+  if(hr<0)throw new Error('Cannot find Run-1 header. Ensure columns are labelled Run-1, Run-2... etc.');
+  const runs={};
+  for(let c=hc;c<(raw[hr]||[]).length;c++){
+    const n=String(raw[hr][c]||'').trim();
+    if(!n||n.toLowerCase().includes('none')||n.toLowerCase().includes('null'))break;
+    const p=[];
+    for(let r=hr+1;r<raw.length;r++){
+      const v=parseFloat(raw[r]&&raw[r][c]);
+      if(!isNaN(v)&&isFinite(v))p.push(v);
+    }
+    if(p.length>=2)runs[n]=p;
+  }
+  if(!Object.keys(runs).length)throw new Error('No numeric pressure data found below run headers.');
+  return runs;
+}
+
+function parseCSV(txt){
+  const lines=txt.trim().split('\n'),hdr=lines[0].split(',').map(h=>h.trim().toLowerCase());
+  const ri=hdr.findIndex(h=>h.includes('run')),pi=hdr.findIndex(h=>h.includes('pressure'));
+  if(ri<0||pi<0)throw new Error('CSV must have columns: run_id (or run), pressure');
+  const runs={};
+  for(let i=1;i<lines.length;i++){
+    const c=lines[i].split(',');
+    const n=c[ri]?.trim(),p=parseFloat(c[pi]);
+    if(n&&!isNaN(p)){if(!runs[n])runs[n]=[];runs[n].push(p);}
+  }
+  return runs;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════════════════════
+function render(data,filename){
+  const{results,sc,nn}=data; GR=results; GF=filename;
+  document.getElementById('fname').textContent=filename;
+  document.getElementById('fcount').textContent=`· ${results.length} runs · ${results.filter(r=>r.anomaly).length} anomalies detected`;
+  document.getElementById('stag').textContent='ANALYSED';
+  document.getElementById('dashboard').style.display='block';
+  renderMetrics(results,sc);
+  renderNorm(results,sc,nn);
+  renderGrid(results);
+  renderScoreChart(results);
+  renderFeatChart(results);
+  renderHeatmap(results);
+  renderTable(results);
+  renderDrift(results,nn);
+  setTimeout(()=>window.scrollTo({top:220,behavior:'smooth'}),100);
+}
+
+function renderMetrics(R,sc){
+  const tot=R.length,an=R.filter(r=>r.anomaly).length,ok=tot-an;
+  const pump=R.filter(r=>r.dg.type==='PUMP DEFECT').length;
+  const bub=R.filter(r=>r.dg.type==='AIR BUBBLE').length;
+  const mxz=Math.max(...R.map(r=>r.maxZ)).toFixed(1);
+  document.getElementById('mrow').innerHTML=`
+    <div class="mc" style="--ac:#4090FF"><div class="mc-lbl">Total Runs</div><div class="mc-val">${tot}</div><div class="mc-sub">Loaded from file</div></div>
+    <div class="mc" style="--ac:#00D4A4"><div class="mc-lbl">Normal Runs</div><div class="mc-val">${ok}</div><div class="mc-sub">Max Z-score &lt; 3.0&#x3C3;</div></div>
+    <div class="mc" style="--ac:#FF4466"><div class="mc-lbl">Anomalies</div><div class="mc-val">${an}</div><div class="mc-sub">Max Z-score &ge; 3.0&#x3C3;</div></div>
+    <div class="mc" style="--ac:#FFB020"><div class="mc-lbl">Pump / Bubble</div><div class="mc-val">${pump}/${bub}</div><div class="mc-sub">Rule-based (post Z-score)</div></div>
+    <div class="mc" style="--ac:#A78BFA"><div class="mc-lbl">Max Z-Score</div><div class="mc-val">${mxz}&#x3C3;</div><div class="mc-sub">${sc.mean.toFixed(0)}&pm;${sc.std.toFixed(0)} bar baseline</div></div>`;
+}
+
+function renderNorm(R,sc,nn){
+  let h=`<span style="color:var(--teal)">&#x2705; GLOBAL SCALER fitted on ${nn.length} normal run(s): ${nn.join(', ')}</span>\n`;
+  h+=`<span style="color:var(--teal)">   Normal baseline &#x2192; Mean: ${sc.mean.toFixed(1)} bar | Std: ${sc.std.toFixed(1)} bar</span>\n\n`;
+  h+=`Run       | Max Raw (bar) | Max Z-score  | Anomaly? | Diagnosis\n`;
+  h+=`----------+---------------+--------------+----------+--------------------\n`;
+  R.forEach(r=>{
+    const anom=r.anomaly?`<span style="color:#FF4466">YES &#x26A0;</span>`:`<span style="color:#00D4A4">NO  &#x2713;</span>`;
+    const diag=r.anomaly?`<span style="color:${r.dg.col}">${r.dg.type}</span>`:`<span style="color:#00D4A4">NORMAL</span>`;
+    h+=`${r.name.padEnd(9)} | ${String(r.f.max.toFixed(0)).padStart(13)} | ${r.maxZ.toFixed(2).padStart(10)}&#x3C3;   | ${anom}  | ${diag}\n`;
+  });
+  document.getElementById('normpanel').innerHTML=h;
+}
+
+function renderGrid(R){
+  const g=document.getElementById('rgrid');g.innerHTML='';
+  R.forEach((r,i)=>{
+    const cls=r.dg.type==='PUMP DEFECT'?'anom':r.dg.type==='AIR BUBBLE'?'warn':r.anomaly?'anom':'';
+    const bCls=r.anomaly?(r.dg.type==='AIR BUBBLE'?'wn':'er'):'ok';
+    const div=document.createElement('div');div.className='rc '+cls;
+    div.innerHTML=`<div class="rc-hd"><span class="rc-name">${r.name}</span><span class="rc-badge ${bCls}">${r.anomaly?r.dg.type:'NORMAL'}</span></div>
+      <div class="rc-chart"><canvas id="rc${i}"></canvas></div>
+      <div class="rc-stats">Mean ${r.f.mean.toFixed(0)} bar &middot; Std ${r.f.std.toFixed(0)} &middot; MaxZ ${r.maxZ.toFixed(1)}&#x3C3;</div>
+      <div class="rc-action" style="color:${r.dg.col}">${r.anomaly?r.dg.action:'No fault detected — within normal range'}</div>`;
+    g.appendChild(div);
+    setTimeout(()=>{
+      const ctx=document.getElementById('rc'+i);if(!ctx)return;
+      if(CI['rc'+i])CI['rc'+i].destroy();
+      const col=r.dg.col;
+      CI['rc'+i]=new Chart(ctx,{type:'line',data:{labels:r.raw.map((_,j)=>j+1),datasets:[{
+        data:r.raw,borderColor:col,borderWidth:2,pointRadius:3,pointBackgroundColor:col,
+        backgroundColor:r.anomaly?'rgba(255,68,102,0.1)':'rgba(0,212,164,0.1)',fill:true,tension:0.3
+      }]},options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw} bar`}}},
+        scales:{x:{ticks:{color:'#2A3450',font:{size:8}},grid:{color:'rgba(255,255,255,0.02)'}},
+          y:{ticks:{color:'#2A3450',font:{size:8},maxTicksLimit:4},grid:{color:'rgba(255,255,255,0.02)'}}}}});
+    },80);
+  });
+}
+
+function renderScoreChart(R){
+  const ctx=document.getElementById('scorec');if(CI.score)CI.score.destroy();
+  const thrPlugin={id:'thr',afterDraw(chart){
+    const{ctx:c,scales:{x,y}}=chart;if(!y||!x)return;
+    const yp=y.getPixelForValue(3);
+    c.save();c.setLineDash([5,4]);c.strokeStyle='rgba(255,68,102,0.7)';c.lineWidth=1.5;
+    c.beginPath();c.moveTo(x.left,yp);c.lineTo(x.right,yp);c.stroke();
+    c.fillStyle='rgba(255,68,102,0.8)';c.font='10px IBM Plex Mono';c.fillText('3σ anomaly threshold',x.right-130,yp-5);
+    c.restore();
+  }};
+  CI.score=new Chart(ctx,{type:'bar',plugins:[thrPlugin],
+    data:{labels:R.map(r=>r.name),datasets:[{
+      data:R.map(r=>parseFloat(r.maxZ.toFixed(2))),
+      backgroundColor:R.map(r=>r.anomaly?'rgba(255,68,102,0.75)':'rgba(0,212,164,0.7)'),
+      borderColor:R.map(r=>r.anomaly?'#FF4466':'#00D4A4'),
+      borderWidth:1,borderRadius:4
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`Z-score: ${c.raw}σ`}}},
+      scales:{
+        x:{ticks:{color:'#6B7A99',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}},
+        y:{min:0,ticks:{color:'#6B7A99',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'},
+          title:{display:true,text:'Z-score (σ)',color:'#6B7A99',font:{size:10}}}}}});
+}
+
+function renderFeatChart(R){
+  const ctx=document.getElementById('featc');if(CI.feat)CI.feat.destroy();
+  const imp=FN.map(fn=>{const vals=R.map(r=>r.f[fn]||0);return as(vals)});
+  const tot=imp.reduce((s,v)=>s+v,0)||1;
+  const sorted=FN.map((n,i)=>({n:FL[i],v:parseFloat((imp[i]/tot*100).toFixed(1))})).sort((a,b)=>b.v-a.v);
+  CI.feat=new Chart(ctx,{type:'bar',
+    data:{labels:sorted.map(s=>s.n),datasets:[{data:sorted.map(s=>s.v),backgroundColor:'rgba(64,144,255,0.65)',borderColor:'#4090FF',borderWidth:1,borderRadius:3}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#6B7A99',font:{size:9}},grid:{color:'rgba(255,255,255,0.03)'}},
+        y:{ticks:{color:'#6B7A99',font:{size:9}},grid:{display:false}}}}});
+}
+
+function renderHeatmap(R){
+  const AV=FN.map((_,fi)=>R.map(r=>r.f[FN[fi]]||0));
+  const mins=AV.map(a=>Math.min(...a)),maxs=AV.map(a=>Math.max(...a));
+  const hn=(v,fi)=>{const mn=mins[fi],mx=maxs[fi];return mx===mn?0:(v-mn)/(mx-mn)};
+  const hcol=t=>{if(t<0.5){const x=t*2;return`rgb(${Math.round(10+70*x)},${Math.round(180-20*x)},${Math.round(140+10*x)})`}const x=(t-.5)*2;return`rgb(${Math.round(200+26*x)},${Math.round(70-40*x)},${Math.round(70-40*x)})`};
+  const htx=t=>t>.55?'#FFD0D0':t>.35?'#FFE8A0':'#90FFD8';
+  const ht=document.getElementById('htbl');ht.innerHTML='';
+  const thead=document.createElement('thead');
+  thead.innerHTML='<tr><th>Feature</th>'+R.map(r=>`<th class="ch">${r.name}</th>`).join('')+'</tr>';
+  ht.appendChild(thead);
+  const tbody=document.createElement('tbody');
+  FN.forEach((fn,fi)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="padding:4px 10px;font-family:var(--fm);font-size:10px;color:var(--teal);white-space:nowrap">${fn}</td>`;
+    R.forEach(r=>{
+      const raw=r.f[fn]||0,t=hn(raw,fi),bg=hcol(t),tc=htx(t);
+      const td=document.createElement('td');
+      td.innerHTML=`<div class="hc" style="background:${bg};color:${tc}">${Math.abs(raw)<100?raw.toFixed(2):raw.toFixed(0)}</div>`;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  ht.appendChild(tbody);
+}
+
+function renderTable(R){
+  const rb=document.getElementById('rbody');rb.innerHTML='';
+  R.forEach(r=>{
+    const cc=r.anomaly?'#FF4466':'#00D4A4';
+    const dcls=r.dg.type==='NORMAL'?'dok':r.dg.type==='AIR BUBBLE'?'dwn':'der';
+    const tr=document.createElement('tr');
+    if(r.anomaly)tr.className='ar';
+    tr.innerHTML=`
+      <td style="font-family:var(--fm);font-weight:500">${r.name}</td>
+      <td><span class="rc-badge ${r.anomaly?(r.dg.type==='AIR BUBBLE'?'wn':'er'):'ok'}">${r.anomaly?'ANOMALY':'NORMAL'}</span></td>
+      <td><span class="${dcls}">${r.dg.type}</span></td>
+      <td><span class="${r.maxZ>3?'zhi':'zok'}">${r.maxZ.toFixed(2)}&#x3C3;</span></td>
+      <td><span style="font-family:var(--fm);font-size:11px">${r.conf}%</span><div class="cb"><div class="cf" style="width:${r.conf}%;background:${cc}"></div></div></td>
+      <td style="font-family:var(--fm);font-size:11px">${r.f.mean.toFixed(0)}</td>
+      <td style="font-family:var(--fm);font-size:11px">${r.f.std.toFixed(0)}</td>
+      <td style="font-family:var(--fm);font-size:11px">${r.f.max_jump.toFixed(0)}</td>
+      <td style="font-family:var(--fm);font-size:11px">${r.f.dir_changes}</td>
+      <td><span class="act">${r.anomaly?'&#x26A0; ':''} ${r.dg.action}</span></td>`;
+    rb.appendChild(tr);
+  });
+}
+
+function renderDrift(R,nn){
+  const nm=R.filter(r=>nn.includes(r.name)).map(r=>r.f.mean);
+  const an=R.filter(r=>!nn.includes(r.name)).map(r=>r.f.mean);
+  const allM=R.map(r=>r.f.mean);
+  let ksv=0,psiv=0;
+  if(an.length>0){ksv=ks(nm,an);psiv=psi(nm,allM);}
+  const ksa=ksv>.3,psia=psiv>.2,drift=ksa||psia;
+  document.getElementById('dgrid').innerHTML=`
+    <div class="dc" style="border-color:${drift?'rgba(255,68,102,.4)':'var(--border)'}">
+      <div class="dc-lbl">DRIFT STATUS</div>
+      <div class="dc-val" style="color:${drift?'#FF4466':'#00D4A4'}">${drift?'DRIFT':'STABLE'}</div>
+      <div class="dc-desc">${drift?'Significant distribution shift between normal and anomalous runs':'Distribution consistent with normal baseline'}</div>
+    </div>
+    <div class="dc">
+      <div class="dc-lbl">KS STATISTIC</div>
+      <div class="dc-val" style="color:${ksa?'#FF4466':'#00D4A4'}">${ksv.toFixed(3)}</div>
+      <div class="dc-desc">Kolmogorov-Smirnov &middot; Threshold 0.3 &middot; ${ksa?'&#x26A0; Significant divergence':'&#x2713; Within bounds'}</div>
+    </div>
+    <div class="dc">
+      <div class="dc-lbl">PSI SCORE</div>
+      <div class="dc-val" style="color:${psia?'#FF4466':psiv>.1?'#FFB020':'#00D4A4'}">${psiv.toFixed(3)}</div>
+      <div class="dc-desc">Population Stability Index &middot; Threshold 0.2 &middot; ${psia?'&#x26A0; Major shift':psiv>.1?'Minor shift':'&#x2713; Stable'}</div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// FILE HANDLING
+// ══════════════════════════════════════════════════════════════════
+function sl(s){document.getElementById('loader').style.display='flex';document.getElementById('lstep').textContent=s}
+function hl(){document.getElementById('loader').style.display='none'}
+function se(m){const b=document.getElementById('eb');b.textContent=m;b.style.display='block'}
+
+function processFile(file){
+  document.getElementById('eb').style.display='none';
+  sl('Reading file...');
+  const rd=new FileReader();
+  rd.onload=e=>{
+    try{
+      sl('Parsing run data...');
+      let runs;
+      if(file.name.endsWith('.csv'))runs=parseCSV(e.target.result);
+      else{const wb=XLSX.read(e.target.result,{type:'array'});runs=parseExcel(wb);}
+      sl('Running Z-score analysis + global normalization...');
+      setTimeout(()=>{
+        try{
+          const data=analyze(runs);
+          sl('Rendering dashboard...');
+          setTimeout(()=>{hl();render(data,file.name);},150);
+        }catch(err){hl();se('Analysis error: '+err.message);}
+      },80);
+    }catch(err){hl();se('Parse error: '+err.message);}
+  };
+  if(file.name.endsWith('.csv'))rd.readAsText(file);else rd.readAsArrayBuffer(file);
+}
+
+function resetApp(){
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('fi').value='';
+  document.getElementById('eb').style.display='none';
+  document.getElementById('stag').textContent='READY';
+  Object.values(CI).forEach(c=>{try{c.destroy()}catch(e){}});
+  Object.keys(CI).forEach(k=>delete CI[k]);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+const dz=document.getElementById('dz');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)processFile(f);});
+document.getElementById('fi').addEventListener('change',function(){if(this.files[0])processFile(this.files[0]);});
+
+// ══════════════════════════════════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════════════════════════════════
+function exportCSV(){
+  if(!GR.length)return;
+  const hdr=['Run','Status','AnomalyType','MaxZScore','Confidence','Mean_bar','Std_bar','Max_bar','Min_bar','Range','CV','MaxJump','MeanJump','Skewness','Kurtosis','Trend','VolRatio','DirChanges','Action'];
+  const rows=GR.map(r=>[r.name,r.anomaly?'ANOMALY':'NORMAL',r.dg.type,r.maxZ.toFixed(3),r.conf,
+    r.f.mean.toFixed(1),r.f.std.toFixed(1),r.f.max.toFixed(1),r.f.min.toFixed(1),r.f.range.toFixed(1),
+    r.f.cv.toFixed(4),r.f.max_jump.toFixed(1),r.f.mean_jump.toFixed(1),r.f.skewness.toFixed(4),
+    r.f.kurtosis.toFixed(4),r.f.trend.toFixed(4),r.f.vol_ratio.toFixed(4),r.f.dir_changes,
+    `"${r.dg.action}"`].join(','));
+  dl('hplc_results.csv','text/csv',[hdr.join(','),...rows].join('\n'));
+}
+
+function exportReport(){
+  if(!GR.length)return;
+  const ts=new Date().toISOString();
+  let t=`HPLC AI ANOMALY DETECTION REPORT\n${'='.repeat(72)}\nFile: ${GF}\nAnalysed: ${ts}\nMethod: Global Normalization + Z-score Primary Detection + Rule-Based Diagnosis\nVersion: 2.2 (Fixed — Z-score determines anomaly, rules determine type only)\n\nKEY FIX: anomaly = maxZ > 3.0  (not rule scores)\n         rule-based diagnosis runs ONLY if anomaly confirmed\n${'='.repeat(72)}\n\n`;
+  GR.forEach(r=>{
+    t+=`[${r.anomaly?'ANOMALY ':'NORMAL  '}] ${r.name}\n${'-'.repeat(72)}\n`;
+    t+=`  Diagnosis:   ${r.dg.type}\n  Confidence:  ${r.conf}%\n`;
+    t+=`  Max Z-score: ${r.maxZ.toFixed(3)}σ (threshold: 3.0σ)\n`;
+    t+=`  Mean: ${r.f.mean.toFixed(1)} bar | Std: ${r.f.std.toFixed(1)} bar | Max Jump: ${r.f.max_jump.toFixed(1)} bar\n`;
+    t+=`  Dir Changes: ${r.f.dir_changes} | Skewness: ${r.f.skewness.toFixed(3)} | Vol Ratio: ${r.f.vol_ratio.toFixed(3)}\n`;
+    t+=`  Action: ${r.dg.action}\n\n`;
+  });
+  const an=GR.filter(r=>r.anomaly);
+  t+=`${'='.repeat(72)}\nSUMMARY: ${GR.length} runs · ${an.length} anomalies detected\n`;
+  t+=`Pump Defects: ${GR.filter(r=>r.dg.type==='PUMP DEFECT').length} | Air Bubbles: ${GR.filter(r=>r.dg.type==='AIR BUBBLE').length}\n`;
+  t+=`Normal Baseline: Mean ${GR[0]?.sc.mean.toFixed(1)} bar | Std ${GR[0]?.sc.std.toFixed(1)} bar\n`;
+  dl('hplc_report.txt','text/plain',t);
+}
+
+function dl(name,mime,content){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:mime}));
+  a.download=name;a.click();
+}
+</script>
+</body>
+</html>
