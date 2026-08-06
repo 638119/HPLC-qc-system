@@ -11,7 +11,7 @@ Initial model failed due to per-run StandardScaler normalization masking anomali
 - **Baseline:** Gaussian threshold (F1: 0.61), Isolation Forest (F1: 0.71)
 
 ## Try It
-https://638119.github.io/HPLC-qc-system/ — Upload your HPLC data for instant analysis.
+https://shreejan-v.github.io/HPLC-qc-system/ — Upload your HPLC data for instant analysis.
 
 ## Technical Stack
 - Python (scikit-learn, pandas, numpy)
