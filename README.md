@@ -1,213 +1,175 @@
-#  HPLC QC System – AI-Powered Anomaly Detection for Chromatography Quality Control
+# HPLC QC System
 
-![Platform](https://img.shields.io/badge/Platform-Python-blue)
-![Machine Learning](https://img.shields.io/badge/Machine%20Learning-Isolation%20Forest-green)
-![Status](https://img.shields.io/badge/Status-Completed-brightgreen)
-![License](https://img.shields.io/badge/License-MIT-yellow)
+**Browser-based quality control for HPLC chromatography runs. No install, no server, no upload.**
 
-An intelligent quality control system for High-Performance Liquid Chromatography (HPLC) that automatically detects anomalous chromatograms using machine learning and rule-based diagnostics. The project combines global signal normalization, Isolation Forest anomaly detection, and chromatographic quality checks to assist laboratory quality control workflows.
+**Live: [shreejan-v.github.io/HPLC-qc-system](https://shreejan-v.github.io/HPLC-qc-system/)**
 
----
+Drop in a sequence of HPLC runs as CSV or Excel and the page scores every run
+against the rest of the batch, says which ones look wrong, explains why in
+chromatographic terms, and checks whether the batch as a whole has drifted
+from the runs that came before it.
 
-#  Introduction
-
-High-Performance Liquid Chromatography (HPLC) is widely used in pharmaceutical, clinical, food, and environmental laboratories for compound separation and quality assurance. Instrument failures, baseline drift, peak distortion, and unexpected chromatographic behaviour can compromise analytical results and often require manual inspection.
-
-This project presents an automated HPLC quality control workflow that analyzes chromatographic signals, identifies abnormal instrument behaviour using machine learning, and provides interpretable diagnostic messages through rule-based quality assessment.
-
-The system demonstrates how machine learning can support laboratory quality control while maintaining transparent and explainable decision-making.
+Everything runs in the browser. The file never leaves the machine, which is
+the practical reason a QC tool like this can be used on instrument data at
+all without a data-handling conversation first.
 
 ---
 
-#  Table of Contents
+## Why a single HTML file
 
-* Project Overview
-* Objectives
-* Features
-* Repository Structure
-* Methodology
-* Machine Learning Workflow
-* Results
-* Technologies Used
-* Future Improvements
-* Acknowledgements
-* License
+A QC check is worth running only if it is faster than looking at the
+chromatogram yourself. Anything that needs a Python environment, a server or
+an upload is slower than looking, so it does not get used.
+
+This is one `index.html`. Open it, drag a file in, read the answer. It works
+from a USB stick on an instrument PC with no network, which is where
+chromatography data usually lives.
 
 ---
 
-#  Project Overview
+## What it does
 
-The HPLC QC System processes chromatographic signals through a sequence of preprocessing, anomaly detection, and diagnostic steps.
-
-The workflow includes:
-
-* Chromatogram preprocessing
-* Global normalization
-* Feature extraction
-* Isolation Forest anomaly detection
-* Rule-based diagnosis
-* Quality assessment report generation
-
----
-
-#  Objectives
-
-* Detect abnormal chromatograms automatically.
-* Reduce manual inspection of HPLC runs.
-* Provide explainable quality control decisions.
-* Improve anomaly detection using machine learning.
-* Demonstrate a reproducible QC workflow.
-
----
-
-#  Features
-
-* Automated chromatogram preprocessing
-* Global normalization
-* Isolation Forest anomaly detection
-* Rule-based diagnosis
-* Interactive quality assessment
-* Performance evaluation using classification metrics
-
----
-
-#  Repository Structure
-
-```text
-HPLC-qc-system/
-│
-├── app/
-├── data/
-├── docs/
-├── figures/
-├── notebooks/
-├── src/
-├── README.md
-├── requirements.txt
-├── LICENSE
-└── .gitignore
+```
+  Excel or CSV of runs
+         |
+         v
+  Feature extraction        mean, spread, absolute and first-difference
+         |                  variation, variance ratio between run halves,
+         |                  direction changes
+         v
+  Global normalisation      scaler fitted across the whole batch, not per run
+         |
+         v
+  Z-score detection         how far each run sits from the batch centre
+         |
+         v
+  Rule-based diagnosis      translates a flag into a chromatographic cause
+         |
+         v
+  Drift monitoring          PSI and Kolmogorov-Smirnov against the reference
+         |
+         v
+  Charts, heatmap, CSV and report export
 ```
 
----
+### Normalising across the batch, not per run
 
-#  Technologies Used
+The scaler is fitted once over every run in the file. Normalising each run
+against itself would hide exactly what QC is looking for: a run whose
+baseline has shifted looks perfectly normal relative to its own baseline. It
+is only abnormal relative to the other runs, so the comparison has to be made
+across the batch.
 
-| Tool             | Purpose                     |
-| ---------------- | --------------------------- |
-| Python           | Core programming language   |
-| NumPy            | Numerical computing         |
-| Pandas           | Data processing             |
-| Matplotlib       | Data visualization          |
-| Scikit-learn     | Machine learning            |
-| Isolation Forest | Anomaly detection           |
-| Streamlit        | Interactive web application |
+### Drift monitoring
 
----
+Two statistics, both implemented directly in the page:
 
-#  Software Versions
+- **PSI (Population Stability Index)**, binned with epsilon smoothing so an
+  empty bin does not divide by zero. The usual reading: below 0.1 is stable,
+  0.1 to 0.25 is worth watching, above 0.25 is a real shift.
+- **Kolmogorov-Smirnov**, the largest gap between two empirical cumulative
+  distributions. It makes no assumption about the shape of the distribution,
+  which matters because chromatographic features are rarely normal.
 
-| Software     | Version           |
-| ------------ | ----------------- |
-| Python       | 3.11+             |
-| NumPy        | Latest compatible |
-| Pandas       | Latest compatible |
-| Matplotlib   | Latest compatible |
-| Scikit-learn | Latest compatible |
-| Streamlit    | Latest compatible |
+A batch can pass every per-run check and still have drifted as a whole. That
+is the failure mode a per-run threshold cannot see, and it is the reason
+these are here.
 
 ---
 
-#  Methodology
+## Using it
 
-The HPLC quality control workflow consists of the following stages:
-
-1. Import chromatographic data.
-2. Apply global normalization.
-3. Extract relevant signal characteristics.
-4. Detect anomalous chromatograms using Isolation Forest.
-5. Perform rule-based diagnostic analysis.
-6. Generate quality assessment results.
+1. Open the [live page](https://shreejan-v.github.io/HPLC-qc-system/).
+2. Drag in a `.xlsx`, `.xls` or `.csv` file of runs. The format is the one in
+   `HPLC final/HPLC_Mock_Data_Sample.xlsx`, included here to try it with.
+3. Read the flagged runs, the per-feature heatmap and the drift panel.
+4. Export the scored table as CSV, or the whole assessment as a report.
 
 ---
 
-#  Machine Learning Workflow
+## Repository contents
 
-```text
-Chromatogram
-      │
-      ▼
-Global Normalization
-      │
-      ▼
-Feature Extraction
-      │
-      ▼
-Isolation Forest
-      │
-      ▼
-Rule-Based Diagnosis
-      │
-      ▼
-Quality Assessment
-```
+| Path | What it is |
+|---|---|
+| `index.html` | **The application.** One self-contained file, deployed at the link above. |
+| `HPLC final/HPLC_Mock_Data_Sample.xlsx` | Sample input in the expected format. |
+| `HPLC final/*.ipynb` | Exploratory notebooks from before the browser app: feature engineering, a Random Forest and an Isolation Forest on synthetic traces, and a CNN peak-detection experiment. |
+| `HPLC final/HPLC (Unzipped Files)/*.py` | Standalone scripts from the same exploration, reproducing figures from two published papers on synthetic data. |
+| `HPLC.zip` | Archive of the above. |
+
+The notebooks and scripts are kept because they are where the feature set came
+from, not because they are part of the application. They are exploratory work
+on synthetic data and are described honestly under
+[Limitations](#limitations).
 
 ---
 
-#  Results
+## Implementation
 
-The implemented workflow successfully demonstrated automated anomaly detection for HPLC quality control.
+Plain HTML, CSS and JavaScript. No framework, no build step, no bundler.
 
-## Performance
+- **HTML5** — `<canvas>` rendering, the File API (`FileReader`) for local file
+  reading, semantic layout.
+- **CSS3** — custom properties for the whole colour system, CSS Grid and
+  Flexbox for layout, media queries for narrow screens. No CSS framework.
+- **JavaScript** — about 23 KB of vanilla ES6 in roughly 27 functions:
+  parsing, feature extraction, scaling, scoring, the PSI and KS
+  implementations, six chart renderers, and CSV and report export.
+- **Two CDN libraries** — Chart.js 4.4.1 for the plots, SheetJS 0.18.5 to read
+  `.xlsx`. Everything else is written here.
 
-| Metric                    | Value |
-| ------------------------- | ----: |
-| Baseline F1 Score         |  0.61 |
-| Final Validation F1 Score |  0.87 |
-
-The improvement in validation performance demonstrates the effectiveness of combining global normalization with Isolation Forest–based anomaly detection.
-
----
-
-# Skills Demonstrated
-
-* Machine Learning
-* Anomaly Detection
-* Scientific Data Analysis
-* Chromatographic Data Processing
-* Python Programming
-* Data Visualization
-* Quality Control Automation
+The page holds no state between sessions and sends nothing anywhere.
 
 ---
 
-# Future Improvements
+## Limitations
 
-* Real-time HPLC monitoring
-* Deep learning–based anomaly detection
-* Multi-instrument support
-* Cloud deployment
-* Laboratory Information Management System (LIMS) integration
+Stated plainly, because they decide whether this tool is useful to you.
+
+1. **No validated detection performance.** This repository contains no
+   labelled HPLC dataset and no evaluation against one, so there is no
+   precision, recall or F1 figure to quote for the detector as deployed.
+   Earlier versions of this README carried such figures; they were not
+   reproducible from anything here and have been removed rather than left
+   standing. Treat the tool as a screening aid that tells you where to look,
+   not as a validated classifier.
+2. **The notebooks use synthetic data.** The traces in `HPLC final/` are
+   generated from sine baselines with injected artefacts, not instrument
+   output. A model scoring perfectly on them has learned that the generator
+   is separable, which is not a result.
+3. **The CNN peak-detection experiment did not work.** Its stored output in
+   `HPLC_ML_Colab.ipynb` is precision 0, recall 0, F1 0, with 359 missed
+   peaks and no detections at all. It is kept as a record of what was tried.
+4. **Z-score detection assumes most runs are good.** The batch supplies its
+   own reference, so if half the sequence is bad, "abnormal relative to the
+   batch" stops meaning "abnormal".
+5. **Small batches give weak statistics.** PSI and KS on a handful of runs
+   are noise. A few dozen runs is a sensible floor.
+6. **Features are signal-level, not peak-level.** The tool characterises the
+   shape of the trace. It does not integrate peaks, so it reports nothing
+   about retention time, area, resolution or tailing as a chromatography data
+   system would.
+7. **Not validated for regulated use.** This is a student project. It is not
+   21 CFR Part 11 compliant, has no audit trail and must not be used as a
+   release-testing control.
 
 ---
 
-#  Acknowledgements
+## Possible next steps
 
-This project was developed as a machine learning application for automated HPLC quality control and chromatographic anomaly detection. It demonstrates the integration of explainable machine learning techniques with laboratory quality assurance workflows.
+- A labelled dataset and a proper evaluation, which is what would turn point 1
+  above into a number
+- Peak integration, so diagnoses can reference retention time and tailing
+  directly
+- A reference batch saved in the browser, so drift is measured against a
+  chosen baseline rather than the previous file
+- Per-feature contribution shown on each flagged run
 
 ---
 
-# License
+## License
 
-This project is licensed under the MIT License.
+MIT.
 
----
-
-#  Author
-
-**Shreejan V**
-
-B.Tech Biotechnology (Computational Biology)
-
-SRM Institute of Science and Technology
-
-GitHub: https://github.com/shreejan-v
+Author: **Shreejan V** — B.Tech Biotechnology (Computational Biology),
+SRM Institute of Science and Technology.
